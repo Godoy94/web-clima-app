@@ -1,0 +1,141 @@
+<main class="min-h-screen bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 px-4 py-10 text-white">
+  <div class="mx-auto flex max-w-3xl flex-col gap-6">
+    <header class="text-center">
+      <p class="text-sm font-semibold uppercase tracking-widest text-sky-100">Versão Angular</p>
+      <h1 class="mt-1 text-4xl font-bold sm:text-5xl">Clima Agora</h1>
+      <p class="mt-2 text-sky-100">Previsão do tempo para qualquer cidade, com dados do Open-Meteo.</p>
+    </header>
+
+    <form class="flex flex-col gap-3 rounded-2xl bg-white/15 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-end" (submit)="search($event)" role="search">
+      <div class="flex-1">
+        <label for="city" class="mb-1 block text-sm font-medium text-sky-50">Cidade</label>
+        <input
+          id="city"
+          name="city"
+          type="text"
+          autocomplete="off"
+          placeholder="Ex.: Campinas"
+          class="w-full rounded-xl border border-white/30 bg-white/90 px-4 py-3 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-sky-300"
+          [value]="query()"
+          (input)="onInput($event)"
+        />
+      </div>
+      <button
+        type="submit"
+        class="rounded-xl bg-amber-400 px-6 py-3 font-semibold text-slate-900 shadow transition hover:bg-amber-300 focus:outline-none focus:ring-4 focus:ring-amber-200 disabled:cursor-not-allowed disabled:opacity-60"
+        [disabled]="query().trim().length < 2 || status() === 'loading'"
+      >
+        Buscar
+      </button>
+    </form>
+
+    <section aria-live="polite" class="flex flex-col gap-6">
+      @switch (status()) {
+        @case ('idle') {
+          <div class="rounded-2xl bg-white/10 p-8 text-center" data-testid="empty-state">
+            <p class="text-5xl" aria-hidden="true">🌎</p>
+            <p class="mt-3 text-lg">Digite o nome de uma cidade para ver a previsão do tempo.</p>
+          </div>
+        }
+        @case ('loading') {
+          <div class="flex items-center justify-center gap-3 rounded-2xl bg-white/10 p-8" role="status">
+            <span class="h-6 w-6 animate-spin rounded-full border-4 border-white/40 border-t-white" aria-hidden="true"></span>
+            <span>Carregando...</span>
+          </div>
+        }
+        @case ('not-found') {
+          <div class="rounded-2xl bg-white/10 p-8 text-center" role="alert">
+            <p class="text-5xl" aria-hidden="true">🔎</p>
+            <p class="mt-3 text-lg">Nenhuma cidade encontrada para "{{ lastQuery() }}".</p>
+            <p class="text-sky-100">Confira a grafia e tente novamente.</p>
+          </div>
+        }
+        @case ('error') {
+          <div class="rounded-2xl border border-red-200/60 bg-red-500/30 p-8 text-center" role="alert">
+            <p class="text-5xl" aria-hidden="true">⚠️</p>
+            <p class="mt-3 text-lg">Não foi possível consultar a previsão agora.</p>
+            <p class="text-red-100">Verifique sua conexão e tente novamente.</p>
+          </div>
+        }
+        @case ('choosing') {
+          <div class="rounded-2xl bg-white/10 p-4">
+            <h2 class="mb-3 text-lg font-semibold">Encontramos {{ cities().length }} cidades. Qual delas?</h2>
+            <ul class="grid gap-2 sm:grid-cols-2">
+              @for (city of cities(); track city.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="w-full rounded-xl bg-white/90 px-4 py-3 text-left text-slate-800 transition hover:bg-white focus:outline-none focus:ring-4 focus:ring-sky-300"
+                    (click)="selectCity(city)"
+                  >
+                    <span class="block font-semibold">{{ city.name }}</span>
+                    <span class="block text-sm text-slate-500">{{ cityLabel(city) }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        @case ('ready') {
+          @if (forecast(); as data) {
+            <article class="rounded-2xl bg-white/15 p-6 shadow-lg backdrop-blur" aria-labelledby="current-title">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 id="current-title" class="text-2xl font-bold">{{ selectedCity()?.name }}</h2>
+                  <p class="text-sky-100">{{ selectedCity() ? cityLabel(selectedCity()!) : '' }}</p>
+                </div>
+                @if (cities().length > 1) {
+                  <button type="button" class="rounded-lg px-3 py-1 text-sm underline underline-offset-4 hover:bg-white/10" (click)="backToCities()">
+                    Trocar cidade
+                  </button>
+                }
+              </div>
+              <div class="mt-4 flex flex-wrap items-center gap-6">
+                <span class="text-7xl" aria-hidden="true">{{ currentInfo()?.icon }}</span>
+                <div>
+                  <p class="text-6xl font-bold" data-testid="current-temp">{{ data.current.temperature | number: '1.0-0' }}°C</p>
+                  <p class="text-lg">{{ currentInfo()?.label }}</p>
+                </div>
+              </div>
+              <dl class="mt-6 grid grid-cols-3 gap-3 text-center">
+                <div class="rounded-xl bg-white/10 p-3">
+                  <dt class="text-xs uppercase tracking-wide text-sky-100">Sensação</dt>
+                  <dd class="text-xl font-semibold">{{ data.current.apparentTemperature | number: '1.0-0' }}°C</dd>
+                </div>
+                <div class="rounded-xl bg-white/10 p-3">
+                  <dt class="text-xs uppercase tracking-wide text-sky-100">Umidade</dt>
+                  <dd class="text-xl font-semibold">{{ data.current.humidity }}%</dd>
+                </div>
+                <div class="rounded-xl bg-white/10 p-3">
+                  <dt class="text-xs uppercase tracking-wide text-sky-100">Vento</dt>
+                  <dd class="text-xl font-semibold">{{ data.current.windSpeed | number: '1.0-0' }} km/h</dd>
+                </div>
+              </dl>
+            </article>
+
+            <section aria-labelledby="next-days-title">
+              <h2 id="next-days-title" class="mb-3 text-lg font-semibold">Próximos 5 dias</h2>
+              <ul class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                @for (day of data.days; track day.date) {
+                  <li class="rounded-2xl bg-white/15 p-4 text-center shadow backdrop-blur" data-testid="day">
+                    <p class="text-sm font-medium capitalize text-sky-100">{{ formatDay(day.date) }}</p>
+                    <p class="my-2 text-4xl" [attr.aria-label]="describeWeather(day.weatherCode).label" role="img">{{ describeWeather(day.weatherCode).icon }}</p>
+                    <p class="text-sm">
+                      <span class="font-semibold">{{ day.max | number: '1.0-0' }}°</span>
+                      <span class="text-sky-200"> / {{ day.min | number: '1.0-0' }}°</span>
+                    </p>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        }
+      }
+    </section>
+
+    <footer class="text-center text-sm text-sky-100">
+      Dados: <a class="underline" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+      · Feito por <a class="underline" href="https://github.com/Godoy94" target="_blank" rel="noopener">Gustavo Godoy</a>
+    </footer>
+  </div>
+</main>
